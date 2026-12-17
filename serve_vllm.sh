@@ -6,6 +6,8 @@ set -euo pipefail
 MODEL_DIR="${1:?usage: serve_vllm.sh <model_dir> [gpu_id] [port]}"
 GPU="${2:-0}"
 PORT="${3:-8000}"
+# GPU 被其他任务占用时调低 (vLLM 按整卡总显存的比例申请, 空闲不足会拒绝启动)
+GPU_MEM_UTIL="${GPU_MEM_UTIL:-0.90}"
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 RUNTIME="${DFT_RUNTIME_DIR:-$REPO_ROOT/.runtime}"
 LOG_DIR="$RUNTIME/logs"
@@ -28,7 +30,10 @@ CU13="$(echo "$VLLM_ENV"/lib/python3.*/site-packages/nvidia/cu13)"
 if [[ -d "$CU13/bin" ]]; then
   export CUDA_HOME="$CU13"
   export PATH="$CU13/bin:$PATH"
+  # vllm 的 C 扩展链接 libcudart.so.13, 必须让动态链接器找到 cu13 运行库
+  export LD_LIBRARY_PATH="$CU13/lib:${LD_LIBRARY_PATH:-}"
   export NVCC_PREPEND_FLAGS="-I$CU13/include/crt -DCCCL_DISABLE_CTK_COMPATIBILITY_CHECK"
+  export VLLM_USE_FLASHINFER_SAMPLER=0
   echo "[serve] 使用 pip cu13 nvcc: $CU13"
 fi
 
@@ -37,7 +42,7 @@ exec "$VLLM_BIN" serve "$MODEL_DIR" \
   --served-model-name qwen3.5-9b \
   --host 127.0.0.1 --port "$PORT" \
   --max-model-len 131072 \
-  --gpu-memory-utilization 0.90 \
+  --gpu-memory-utilization "$GPU_MEM_UTIL" \
   --enable-auto-tool-choice \
   --tool-call-parser qwen3_xml \
   >> "$LOG_DIR/vllm-$PORT.log" 2>&1
