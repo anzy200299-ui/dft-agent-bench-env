@@ -129,6 +129,7 @@ python3.11 -m venv .runtime/vllm
 # 起服务: <model_dir> [gpu_id] [port]，默认端口 8000 与 providers-local.yaml 对应
 VLLM_BIN=$PWD/.runtime/vllm/bin/vllm \
   nohup bash serve_vllm.sh /data/models/Qwen3.5-9B 0 8000 &
+# GPU 与其他任务共用时按空闲显存调低申请比例: GPU_MEM_UTIL=0.22 bash serve_vllm.sh ...
 
 # 等待就绪
 curl -s http://127.0.0.1:8000/v1/models   # 出现 "qwen3.5-9b" 即可
@@ -267,6 +268,8 @@ python bench/analysis/frozen_matched.py summarize \
 | workdir 软链失败 / `OSError: [Errno 95]` | 运行时目录放在 OSS/NFS 挂载上 | `export DFT_RUNTIME_DIR=/本地盘路径` 再装 |
 | 机器 load 飙到 130+ | 多个 QE run 并发、每个 mpirun 绑满全核 | `QE_MPI_NP=4`（默认）+ 批跑 `--parallel` 按核数调 |
 | vLLM 首次推理 flashinfer JIT 报 CCCL/CTK 版本错 | 系统 CUDA 12.x，pip cu13 头 13.0 vs nvcc 13.5 强校验 | `serve_vllm.sh` 自动用 pip cu13 nvcc + `-DCCCL_DISABLE_CTK_COMPATIBILITY_CHECK`；或加 `--gdn-prefill-backend triton` 跳过 JIT |
+| vLLM 启动 `ImportError: libcudart.so.13` | vllm C 扩展链接 CUDA 13 运行库，动态链接器找不到 | `serve_vllm.sh` 已把 pip cu13 的 `lib/` 加进 `LD_LIBRARY_PATH` |
+| vLLM 启动 `Free memory ... less than desired GPU memory utilization` | GPU 被其他任务占用，0.90 申请不下来 | `GPU_MEM_UTIL=0.22 bash serve_vllm.sh ...`（按空闲显存调低；9B bf16 权重约 18 GB） |
 | solver 报 `env var XXX_API_KEY not set` | provider 路由到了要 key 的条目 | export 对应 key，或检查 `DFT_SOLVER_CONFIG` 指向的 yaml |
 | 单 run 磁盘占用上百 GB | QE restart 文件（.save/wfc）积累 | harness Phase 8 自动清理；旧 run 手动删 `workdir/tmp*` |
 | 评分崩了但 QE 已完赛 | evaluator 边界 case | `python scripts/rescore_run.py <run_dir>` 只重跑评分 |
