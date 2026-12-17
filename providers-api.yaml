@@ -1,0 +1,45 @@
+# 云端 API provider 覆盖配置 (OpenAI 兼容 / Anthropic 原生)
+# 用法:
+#   export DFT_SOLVER_CONFIG=/path/to/providers-api.yaml
+#   export DEEPSEEK_API_KEY=sk-...        # 用哪家就设哪家的 key
+# solver 按 --model 名字自动路由 (fnmatch, 先匹配先选)。
+# ⚠️ 只写环境变量名 (key_env), 千万不要把字面 key 写进本文件后 commit。
+providers:
+  deepseek:
+    type: openai_compat
+    key_env: DEEPSEEK_API_KEY
+    base_url: "https://api.deepseek.com/v1"
+    model_patterns:
+      - "deepseek-*"
+
+  openai:
+    type: openai_compat
+    key_env: OPENAI_API_KEY
+    base_url: null            # OpenAI SDK 默认 https://api.openai.com/v1
+    model_patterns:
+      - "gpt-*"
+      - "o1*"
+      - "o3*"
+
+  anthropic:
+    type: anthropic_native
+    key_env: ANTHROPIC_API_KEY
+    base_url: null
+    model_patterns:
+      - "claude-*"
+
+  moonshot:
+    type: openai_compat
+    key_env: MOONSHOT_API_KEY
+    base_url: "https://api.moonshot.cn/v1"
+    model_patterns:
+      - "moonshot-*"
+      - "kimi-*"
+
+  # 自建/中转 OpenAI 兼容网关: 复制一条, 改 base_url 与 key_env 即可
+  # my-gateway:
+  #   type: openai_compat
+  #   key_env: MY_GATEWAY_API_KEY
+  #   base_url: "https://your-gateway.example.com/v1"
+  #   model_patterns:
+  #     - "*/*"

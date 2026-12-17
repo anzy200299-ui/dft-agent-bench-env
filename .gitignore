@@ -1,0 +1,19 @@
+# Runtime (QE conda env, python venv, qe-bin wrappers, runs, logs)
+.runtime/
+runs/
+reports/
+*.log
+
+# Pseudopotential binaries (fetched by setup/04, SHA256-verified)
+bench/pseudos/GBRV_USPP_PBE_v1.5/raw/
+bench/pseudos/GBRV_USPP_PBE_v1.5/*.upf
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Secrets — never commit keys
+*.key
+.env
+*key*.sh
